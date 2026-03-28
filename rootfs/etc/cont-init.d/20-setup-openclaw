@@ -120,7 +120,15 @@ echo "[generate-config] tools.profile: $(jq -r '.tools.profile' "$CONFIG_FILE")"
 
 # Add gateway auth to config
 # If OPENCLAW_GATEWAY_PASSWORD is set, use password mode (allows access from anywhere without device approval)
+# If ngrok is enabled without a password, auto-generate one (pairing doesn't work over public ngrok URLs)
 # Otherwise fall back to token mode
+if [ -z "$OPENCLAW_GATEWAY_PASSWORD" ] && [ "${ENABLE_NGROK:-false}" = "true" ]; then
+  OPENCLAW_GATEWAY_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '=/+' | head -c 24)
+  echo "[generate-config] ngrok enabled: auto-generated gateway password (no pairing required)"
+  echo "[generate-config] Gateway password: $OPENCLAW_GATEWAY_PASSWORD"
+  persist_env_var OPENCLAW_ OPENCLAW_GATEWAY_PASSWORD="$OPENCLAW_GATEWAY_PASSWORD"
+fi
+
 if [ -n "$OPENCLAW_GATEWAY_PASSWORD" ]; then
   echo "[generate-config] Using password auth mode (OPENCLAW_GATEWAY_PASSWORD set)"
   jq --arg token "$OPENCLAW_GATEWAY_TOKEN" --arg password "$OPENCLAW_GATEWAY_PASSWORD" \
