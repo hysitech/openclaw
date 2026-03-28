@@ -140,6 +140,29 @@ else
     "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
 fi
 
+# Resolve plugin conflicts: if a global extension exists for a bundled plugin,
+# remove it from plugins.entries to avoid "duplicate plugin id" warnings/crashes.
+# Also build plugins.allow from discovered extensions for security.
+EXTENSIONS_DIR="${OPENCLAW_STATE_DIR}/extensions"
+if [ -d "$EXTENSIONS_DIR" ]; then
+  ALLOW_IDS="[]"
+  for ext_dir in "$EXTENSIONS_DIR"/*/; do
+    plugin_id=$(basename "$ext_dir")
+    # Add to plugins.allow list
+    ALLOW_IDS=$(echo "$ALLOW_IDS" | jq --arg id "$plugin_id" '. + [$id]')
+    # Remove from plugins.entries if present (extension takes precedence, avoid duplicate)
+    if jq -e --arg id "$plugin_id" '.plugins.entries[$id] != null' "$CONFIG_FILE" >/dev/null 2>&1; then
+      jq --arg id "$plugin_id" 'del(.plugins.entries[$id])' "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
+      echo "[generate-config] Extension found for '$plugin_id'; removed duplicate from plugins.entries"
+    fi
+  done
+  # Set plugins.allow so non-bundled plugins don't auto-load unexpectedly
+  if [ "$ALLOW_IDS" != "[]" ]; then
+    jq --argjson ids "$ALLOW_IDS" '.plugins.allow = $ids' "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
+    echo "[generate-config] plugins.allow set to: $ALLOW_IDS"
+  fi
+fi
+
 # Fix ownership: this script runs as root but openclaw service runs as user openclaw
 chown openclaw:openclaw "$CONFIG_FILE"
 
