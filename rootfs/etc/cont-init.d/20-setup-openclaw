@@ -15,7 +15,9 @@ persist_env_var OPENCLAW_ \
   TS_STATE_DIR="${TS_STATE_DIR}" \
   TS_USERSPACE="${TS_USERSPACE}" \
   OPENCLAW_STATE_DIR=/data/.openclaw \
-  OPENCLAW_WORKSPACE_DIR=/data/workspace
+  OPENCLAW_WORKSPACE_DIR=/data/workspace \
+  DISCORD_BOT_TOKEN="${DISCORD_BOT_TOKEN}" \
+  OPENCLAW_GATEWAY_PASSWORD="${OPENCLAW_GATEWAY_PASSWORD}"
 
 # Ensure directories exist (only if variables are set)
 [ -n "$OPENCLAW_STATE_DIR" ] && mkdir -p "$OPENCLAW_STATE_DIR"
@@ -116,9 +118,19 @@ fi
 jq '.tools.profile //= "coding"' "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
 echo "[generate-config] tools.profile: $(jq -r '.tools.profile' "$CONFIG_FILE")"
 
-# Add gateway auth token to config
-echo "[generate-config] Adding gateway.auth.token to config"
-jq --arg token "$OPENCLAW_GATEWAY_TOKEN" '.gateway.auth.token = $token | .gateway.auth.mode = "token"' "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
+# Add gateway auth to config
+# If OPENCLAW_GATEWAY_PASSWORD is set, use password mode (allows access from anywhere without device approval)
+# Otherwise fall back to token mode
+if [ -n "$OPENCLAW_GATEWAY_PASSWORD" ]; then
+  echo "[generate-config] Using password auth mode (OPENCLAW_GATEWAY_PASSWORD set)"
+  jq --arg token "$OPENCLAW_GATEWAY_TOKEN" --arg password "$OPENCLAW_GATEWAY_PASSWORD" \
+    '.gateway.auth.token = $token | .gateway.auth.password = $password | .gateway.auth.mode = "password"' \
+    "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
+else
+  echo "[generate-config] Using token auth mode (set OPENCLAW_GATEWAY_PASSWORD to switch to password mode)"
+  jq --arg token "$OPENCLAW_GATEWAY_TOKEN" '.gateway.auth.token = $token | .gateway.auth.mode = "token"' \
+    "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
+fi
 
 # Fix ownership: this script runs as root but openclaw service runs as user openclaw
 chown openclaw:openclaw "$CONFIG_FILE"
