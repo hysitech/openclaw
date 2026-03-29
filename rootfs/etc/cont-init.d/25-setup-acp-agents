@@ -1,0 +1,38 @@
+#!/command/with-contenv bash
+# Setup ACP agent configurations
+source /etc/s6-overlay/lib/env-utils.sh
+
+set -e
+source_env_prefix OPENCLAW_
+
+OPENCLAW_STATE_DIR="${OPENCLAW_STATE_DIR:-/data/.openclaw}"
+ACP_AGENTS_DIR="${OPENCLAW_STATE_DIR}/acp/agents"
+
+echo "[setup-acp-agents] Setting up ACP agents in $ACP_AGENTS_DIR"
+
+# --- Jarvis ---
+JARVIS_DIR="${ACP_AGENTS_DIR}/jarvis"
+JARVIS_CONFIG="${JARVIS_DIR}/agent.json"
+
+mkdir -p "$JARVIS_DIR"
+
+if [ ! -f "$JARVIS_CONFIG" ]; then
+  cat > "$JARVIS_CONFIG" <<'EOF'
+{
+  "id": "jarvis",
+  "workspace": "/data/workspace/jarvis",
+  "model": "azure/gpt-5.2-chat",
+  "thinking": "medium"
+}
+EOF
+  echo "[setup-acp-agents] Created Jarvis agent config at $JARVIS_CONFIG"
+else
+  echo "[setup-acp-agents] Jarvis agent config already exists; preserving"
+fi
+
+mkdir -p "/data/workspace/jarvis"
+
+# Fix ownership so openclaw user can read/write
+chown -R openclaw:openclaw "${OPENCLAW_STATE_DIR}/acp" "/data/workspace/jarvis"
+
+echo "[setup-acp-agents] Jarvis ACP agent ready"
