@@ -10,29 +10,45 @@ ACP_AGENTS_DIR="${OPENCLAW_STATE_DIR}/acp/agents"
 
 echo "[setup-acp-agents] Setting up ACP agents in $ACP_AGENTS_DIR"
 
-# --- Jarvis ---
-JARVIS_DIR="${ACP_AGENTS_DIR}/jarvis"
-JARVIS_CONFIG="${JARVIS_DIR}/agent.json"
+# Helper: create agent config if not already present
+setup_agent() {
+  local id="$1"
+  local thinking="$2"
+  local dir="${ACP_AGENTS_DIR}/${id}"
+  local config="${dir}/agent.json"
 
-mkdir -p "$JARVIS_DIR"
+  mkdir -p "$dir" "/data/workspace/${id}"
 
-if [ ! -f "$JARVIS_CONFIG" ]; then
-  cat > "$JARVIS_CONFIG" <<'EOF'
+  if [ ! -f "$config" ]; then
+    cat > "$config" <<EOF
 {
-  "id": "jarvis",
-  "workspace": "/data/workspace/jarvis",
+  "id": "${id}",
+  "workspace": "/data/workspace/${id}",
   "model": "azure/gpt-5.2-chat",
-  "thinking": "medium"
+  "thinking": "${thinking}"
 }
 EOF
-  echo "[setup-acp-agents] Created Jarvis agent config at $JARVIS_CONFIG"
-else
-  echo "[setup-acp-agents] Jarvis agent config already exists; preserving"
-fi
+    echo "[setup-acp-agents] Created agent: ${id} (thinking: ${thinking})"
+  else
+    echo "[setup-acp-agents] Agent ${id} already exists; preserving"
+  fi
+}
 
-mkdir -p "/data/workspace/jarvis"
+# --- Squad ---
+setup_agent "jarvis"          "medium"
+setup_agent "captain-america" "medium"
+setup_agent "vision"          "low"
+setup_agent "doctor-strange"  "high"
+setup_agent "tony-stark"      "medium"
+setup_agent "peter-parker"    "medium"
+setup_agent "natasha"         "medium"
+setup_agent "thor"            "medium"
+setup_agent "nick-fury"       "medium"
 
-# Fix ownership so openclaw user can read/write
-chown -R openclaw:openclaw "${OPENCLAW_STATE_DIR}/acp" "/data/workspace/jarvis"
+# Fix ownership so openclaw user can read/write all agent dirs
+chown -R openclaw:openclaw "${OPENCLAW_STATE_DIR}/acp"
+for id in jarvis captain-america vision doctor-strange tony-stark peter-parker natasha thor nick-fury; do
+  chown -R openclaw:openclaw "/data/workspace/${id}"
+done
 
-echo "[setup-acp-agents] Jarvis ACP agent ready"
+echo "[setup-acp-agents] All squad agents ready"
