@@ -1,0 +1,54 @@
+#!/command/with-contenv bash
+# Setup ACP agent configurations
+source /etc/s6-overlay/lib/env-utils.sh
+
+set -e
+source_env_prefix OPENCLAW_
+
+OPENCLAW_STATE_DIR="${OPENCLAW_STATE_DIR:-/data/.openclaw}"
+ACP_AGENTS_DIR="${OPENCLAW_STATE_DIR}/acp/agents"
+
+echo "[setup-acp-agents] Setting up ACP agents in $ACP_AGENTS_DIR"
+
+# Helper: create agent config if not already present
+setup_agent() {
+  local id="$1"
+  local thinking="$2"
+  local dir="${ACP_AGENTS_DIR}/${id}"
+  local config="${dir}/agent.json"
+
+  mkdir -p "$dir" "/data/workspace/${id}"
+
+  if [ ! -f "$config" ]; then
+    cat > "$config" <<EOF
+{
+  "id": "${id}",
+  "workspace": "/data/workspace/${id}",
+  "model": "azure/gpt-5.2-chat",
+  "thinking": "${thinking}"
+}
+EOF
+    echo "[setup-acp-agents] Created agent: ${id} (thinking: ${thinking})"
+  else
+    echo "[setup-acp-agents] Agent ${id} already exists; preserving"
+  fi
+}
+
+# --- Squad ---
+setup_agent "jarvis"          "medium"
+setup_agent "captain-america" "medium"
+setup_agent "vision"          "low"
+setup_agent "doctor-strange"  "high"
+setup_agent "tony-stark"      "medium"
+setup_agent "peter-parker"    "medium"
+setup_agent "natasha"         "medium"
+setup_agent "thor"            "medium"
+setup_agent "nick-fury"       "medium"
+
+# Fix ownership so openclaw user can read/write all agent dirs
+chown -R openclaw:openclaw "${OPENCLAW_STATE_DIR}/acp"
+for id in jarvis captain-america vision doctor-strange tony-stark peter-parker natasha thor nick-fury; do
+  chown -R openclaw:openclaw "/data/workspace/${id}"
+done
+
+echo "[setup-acp-agents] All squad agents ready"
